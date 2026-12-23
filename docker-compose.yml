@@ -1,0 +1,215 @@
+name: bgp-rpki-lab
+
+services:
+  r1:
+    build:
+      context: .
+      dockerfile: images/router/Dockerfile
+      args:
+        ROUTER: r1
+    image: bgp-rpki-r1:lab
+    container_name: bgp-r1
+    hostname: r1
+    cap_add:
+      - NET_ADMIN
+      - SYS_ADMIN
+    networks:
+      net12:
+        ipv4_address: 10.0.12.1
+      net1h:
+        ipv4_address: 10.0.1.1
+    restart: "no"
+
+  r2:
+    build:
+      context: .
+      dockerfile: images/router/Dockerfile
+      args:
+        ROUTER: r2
+    image: bgp-rpki-r2:lab
+    container_name: bgp-r2
+    hostname: r2
+    cap_add:
+      - NET_ADMIN
+      - SYS_ADMIN
+    networks:
+      net12:
+        ipv4_address: 10.0.12.2
+      net23:
+        ipv4_address: 10.0.23.2
+    restart: "no"
+
+  r3:
+    build:
+      context: .
+      dockerfile: images/router/Dockerfile
+      args:
+        ROUTER: r3
+    image: bgp-rpki-r3:lab
+    container_name: bgp-r3
+    hostname: r3
+    environment:
+      SECONDARY_IP: 10.0.34.13/24
+      SECONDARY_IFACE: eth1
+    cap_add:
+      - NET_ADMIN
+      - SYS_ADMIN
+    networks:
+      net23:
+        ipv4_address: 10.0.23.3
+      net34:
+        ipv4_address: 10.0.34.3
+      net3h:
+        ipv4_address: 10.0.33.3
+      netMgmt:
+        ipv4_address: 10.0.100.3
+    restart: "no"
+
+  r4:
+    build:
+      context: .
+      dockerfile: images/router/Dockerfile
+      args:
+        ROUTER: r4
+    image: bgp-rpki-r4:lab
+    container_name: bgp-r4
+    hostname: r4
+    environment:
+      SECONDARY_IP: 10.0.34.14/24
+      SECONDARY_IFACE: eth0
+    cap_add:
+      - NET_ADMIN
+      - SYS_ADMIN
+    networks:
+      net34:
+        ipv4_address: 10.0.34.4
+      net4h:
+        ipv4_address: 10.0.4.4
+    restart: "no"
+
+  rtr-static:
+    image: cloudflare/gortr:latest
+    container_name: bgp-rtr
+    hostname: rtr
+    command:
+      - "-bind"
+      - "0.0.0.0:3323"
+      - "-cache"
+      - "/data/vrps.json"
+      - "-checktime=false"
+      - "-verify=false"
+      - "-refresh"
+      - "3600"
+      - "-protocol"
+      - "1"
+    volumes:
+      - ./rtr:/data:ro
+    networks:
+      netMgmt:
+        ipv4_address: 10.0.100.2
+    restart: "no"
+
+  h1:
+    build:
+      context: .
+      dockerfile: images/host/Dockerfile
+    image: bgp-rpki-host-h1:lab
+    container_name: bgp-h1
+    hostname: h1
+    environment:
+      HOST_IP: 10.0.1.10/24
+      SECONDARY_IP: 203.0.113.10/24
+      GATEWAY: 10.0.1.1
+      BODY: "LEGIT - 203.0.113.10 served by AS65001"
+    cap_add:
+      - NET_ADMIN
+    networks:
+      net1h:
+        ipv4_address: 10.0.1.10
+    depends_on:
+      - r1
+    restart: "no"
+
+  h3:
+    build:
+      context: .
+      dockerfile: images/client/Dockerfile
+    image: bgp-rpki-client:lab
+    container_name: bgp-h3
+    hostname: h3
+    environment:
+      HOST_IP: 10.0.33.10/24
+      GATEWAY: 10.0.33.3
+    cap_add:
+      - NET_ADMIN
+    networks:
+      net3h:
+        ipv4_address: 10.0.33.10
+    depends_on:
+      - r3
+    restart: "no"
+
+  h4:
+    build:
+      context: .
+      dockerfile: images/host/Dockerfile
+    image: bgp-rpki-host-h4:lab
+    container_name: bgp-h4
+    hostname: h4
+    environment:
+      HOST_IP: 10.0.4.10/24
+      SECONDARY_IP: 203.0.113.10/32
+      GATEWAY: 10.0.4.4
+      BODY: "ROGUE - 203.0.113.10 hijacked by AS65004"
+    cap_add:
+      - NET_ADMIN
+    networks:
+      net4h:
+        ipv4_address: 10.0.4.10
+    depends_on:
+      - r4
+    restart: "no"
+
+networks:
+  net12:
+    name: bgp-net12
+    ipam:
+      config:
+        - subnet: 10.0.12.0/24
+          gateway: 10.0.12.254
+  net23:
+    name: bgp-net23
+    ipam:
+      config:
+        - subnet: 10.0.23.0/24
+          gateway: 10.0.23.254
+  net34:
+    name: bgp-net34
+    ipam:
+      config:
+        - subnet: 10.0.34.0/24
+          gateway: 10.0.34.254
+  net1h:
+    name: bgp-net1h
+    ipam:
+      config:
+        - subnet: 10.0.1.0/24
+          gateway: 10.0.1.254
+  net3h:
+    name: bgp-net3h
+    ipam:
+      config:
+        - subnet: 10.0.33.0/24
+          gateway: 10.0.33.254
+  net4h:
+    name: bgp-net4h
+    ipam:
+      config:
+        - subnet: 10.0.4.0/24
+          gateway: 10.0.4.254
+  netMgmt:
+    name: bgp-netmgmt
+    ipam:
+      config:
+        - subnet: 10.0.100.0/24
+          gateway: 10.0.100.254

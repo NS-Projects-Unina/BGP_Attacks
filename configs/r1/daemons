@@ -1,0 +1,4 @@
+zebra=yes
+bgpd=yes
+staticd=yes
+bgpd_options="  -A 127.0.0.1 -M rpki"

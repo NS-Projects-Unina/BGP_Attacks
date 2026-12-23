@@ -10,12 +10,15 @@ Progetto per il corso di Network Security dell'Università degli Studi di Napoli
 
 ## Topologia
 
-```
-H1 -------------- R1 -------------- R2 -------------- R3 -------------- R4 -------------- H4
-203.0.113.10/24   AS65001           AS65002           AS65003           AS65004           203.0.113.10/32
-(LEGIT)                                                |     |                             (ROGUE)
-                                                       |     +-- rtr-static (GoRTR, ROA del lab)
-                                                       +-------- H3 (client)
+```mermaid
+flowchart LR
+    H1["H1 203.0.113.10/24<br/>LEGIT"] --- R1["R1<br/>AS65001"]
+    R1 --- R2["R2<br/>AS65002"]
+    R2 --- R3["R3<br/>AS65003, ROV"]
+    R3 --- R4["R4<br/>AS65004"]
+    R4 --- H4["H4 203.0.113.10/32<br/>ROGUE"]
+    R3 --- H3["H3 10.0.33.10<br/>client"]
+    R3 --- RTR["rtr-static<br/>GoRTR 10.0.100.2:3323"]
 ```
 
 | Nodo | Ruolo | AS | IP |
@@ -79,7 +82,7 @@ Per fermare il laboratorio:
 ## Scenari
 
 Ogni scenario si esegue con `./scripts/scenario.sh <nome>`.
-Lo script riporta lo stato iniziale e poi applica l'annuncio o la modifica su R3 e R4.
+Ogni scenario riparte dallo stato iniziale, applica l'annuncio o la modifica su R3 e R4 e mostra l'esito.
 
 | Scenario | Comando | Annuncio di R4 | ROV su R3 | Esito |
 |---|---|---|---|---|
@@ -87,7 +90,7 @@ Lo script riporta lo stato iniziale e poi applica l'annuncio o la modifica su R3
 | S2 hijack | `hijack` | `203.0.113.0/25` | disattivo | H3 vede ROGUE |
 | S3 ROV | `rov-on` | `203.0.113.0/25` | attivo dopo l'attacco | il /25 invalido viene scartato, H3 torna LEGIT |
 | S4 notfound | `notfound` | `198.51.100.0/24` | attivo | la rotta senza ROA viene accettata come notfound |
-| S6 maxLength | `maxlength` | `203.0.113.0/24` con origin 65004 | attivo | la rotta invalida viene scartata |
+| S6 origin errato | `maxlength` | `203.0.113.0/24` con origin 65004 | attivo | la rotta invalida viene scartata |
 | S5 forged-origin | `forged-origin` | `203.0.113.0/24` con local-as 65001 | attivo | RPKI la considera valida, H3 vede ROGUE |
 | S5b forged + filtro | `forged-filter` | come S5 | attivo | il filtro FORGED-IN scarta il prefisso, H3 torna LEGIT |
 
